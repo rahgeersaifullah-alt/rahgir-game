@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>राहगीर गेम</title>
+<style>*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,sans-serif;touch-action:none}
+canvas{display:block}.hud{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px;display:flex;justify-content:space-between;color:#fff;font-weight:700;text-shadow:0 2px 4px #0008;pointer-events:none;font-size:18px}
+.ov{position:fixed;inset:0;background:#0b1a2ecc;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
+.ov h1{margin:0;font-size:40px}button,label.b{background:#ffb703;color:#222;border:0;border-radius:14px;padding:12px 26px;font-size:18px;font-weight:700}
+#toast{position:fixed;top:30%;left:0;right:0;text-align:center;color:#fff;font-size:26px;font-weight:800;text-shadow:0 3px 8px #000a;pointer-events:none;opacity:0;transition:opacity .4s}
+#upd{position:fixed;bottom:10px;left:10px;right:10px;display:none;text-align:center}</style></head><body>
+<div class="hud"><div id="sc">0</div><div id="st">★ स्टेज 1</div><div id="lv">❤❤❤</div></div><div id="toast"></div>
+<div id="upd"><button onclick="location.reload()">🔄 नया अपडेट आया — टैप करें</button></div>
+<div class="ov" id="menu"><h1>🏃 राहगीर</h1><div>अपनी तस्वीर लगाएँ और दौड़ें!</div>
+<label class="b">📷 तस्वीर चुनें<input id="ph" type="file" accept="image/*" hidden></label><button id="go">▶ खेल शुरू करें</button>
+<small>← → लेन बदलें · ↑ कूदें (या स्वाइप करें)<br>गुब्बारे फोड़ें · बोर्ड उठाएँ · हथियार लेकर जानवर हराएँ</small><input id="nm" placeholder="अपना नाम लिखें" maxlength="12" style="padding:10px;border-radius:10px;border:0;font-size:16px;text-align:center"><div id="best"></div><div id="lb" style="font-size:14px;text-align:left;line-height:1.6"></div></div>
+<script src="three.min.js" onerror="this.remove();var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=boot;document.head.appendChild(s)"></script>
+<script>
+function boot(){
+const $=i=>document.getElementById(i),X=[-2,0,2];
+let S={best:0,maxStage:1,total:0,items:0,played:0,name:''};try{S=Object.assign(S,JSON.parse(localStorage.rahgir||'{}'))}catch(e){}
+const save=()=>{try{localStorage.rahgir=JSON.stringify(S)}catch(e){}};
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x8fd3ff);sc.fog=new THREE.Fog(0x8fd3ff,25,85);
+const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,120);cam.position.set(0,3.6,6.5);cam.lookAt(0,1,-8);
+sc.add(new THREE.HemisphereLight(0xffffff,0x557755,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(6,12,6);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-8,right:8,top:12,bottom:-20,far:40});sc.add(sun);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.6});
+function bx(w,h,d,c,x,y,z,p){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),c.isMaterial?c:M(c));m.position.set(x,y,z);m.castShadow=true;(p||sc).add(m);return m}
+// road
+const cv=document.createElement('canvas');cv.width=128;cv.height=128;const g=cv.getContext('2d');g.fillStyle='#3b3f46';g.fillRect(0,0,128,128);g.fillStyle='#e8e8e8';[43,85].forEach(x=>g.fillRect(x-2,10,4,50));g.fillStyle='#ffd23f';g.fillRect(0,0,5,128);g.fillRect(123,0,5,128);
+const tx=new THREE.CanvasTexture(cv);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(1,20);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(7,200),new THREE.MeshStandardMaterial({map:tx}));road.rotation.x=-Math.PI/2;road.position.z=-80;road.receiveShadow=true;sc.add(road);
+[-1,1].forEach(s=>{const gr=new THREE.Mesh(new THREE.PlaneGeometry(60,200),M(0x4caf50));gr.rotation.x=-Math.PI/2;gr.position.set(s*33.5,-.02,-80);gr.receiveShadow=true;sc.add(gr)});
+const side=[];for(let i=0;i<24;i++){const s=i%2?1:-1,h=3+Math.random()*7,c=[0xe76f51,0xf4a261,0xe9c46a,0x8ecae6,0xb5838d][i%5];const b=bx(3+Math.random()*2,h,3,c,s*(6+Math.random()*3),h/2,-(i>>1)*10,sc);b.userData.s=1;side.push(b);
+ if(i%3==0){const t=bx(.4,1.6,.4,0x6d4c41,s*5,.8,-(i>>1)*10+4);const l=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10),M(0x2e7d32));l.position.set(s*5,2.4,-(i>>1)*10+4);l.castShadow=true;sc.add(l);side.push(t,l)}}
+// player
+const P=new THREE.Group();sc.add(P);
+const body=bx(.8,.9,.45,0x2e86de,0,1.1,0,P),lL=bx(.3,.7,.3,0x333355,-.2,.4,0,P),lR=bx(.3,.7,.3,0x333355,.2,.4,0,P),sL=bx(.34,.18,.45,0x555555,-.2,.05,.05,P),sR=bx(.34,.18,.45,0x555555,.2,.05,.05,P);
+const hm=new THREE.MeshStandardMaterial({color:0xffd6a5});const head=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.8),hm);head.position.y=2;head.castShadow=true;P.add(head);
+const cap=bx(.9,.2,.9,0xd62828,0,2.45,0,P);cap.visible=false;
+const sword=bx(.1,1.3,.1,0xcccccc,.6,1.4,.3,P);sword.visible=false;
+$('ph').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const t=new THREE.Texture(im);t.needsUpdate=true;hm.map=t;hm.color.set(0xffffff);hm.needsUpdate=true};im.src=URL.createObjectURL(f)};
+function gear(){const m=S.maxStage;[sL,sR].forEach(s=>s.material.color.set(m>=2?0xe63946:0x555555));body.material.color.set(m>=5?0xffc300:m>=3?0x9b5de5:0x2e86de);cap.visible=m>=4}
+// state
+let obs=[],sp,score,lives,stage,lane,py,vy,armed,inv,tm,run=false,tg=0;
+const toast=t=>{const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(tg);tg=setTimeout(()=>e.style.opacity=0,1800)};
+const BADGE=['','★','★★','★★★','🌟 सुपरस्टार'],RW=['','👟 नए लाल जूते मिले!','👕 नया बैंगनी लिबास मिला!','🧢 टोपी मिल गई!','👑 सुनहरा लिबास – सुपरस्टार!'];
+function hud(){$('sc').textContent=Math.floor(score);$('st').textContent=(BADGE[Math.min(stage-1,4)]||'🌟')+' स्टेज '+stage;$('lv').textContent='❤'.repeat(Math.max(lives,0))+(armed>0?' ⚔'+Math.ceil(armed):'')}
+function mk(t,x){const o=new THREE.Group();o.position.set(x,0,-75);sc.add(o);
+ if(t=='car'){bx(1.7,.7,3.2,[0xd62828,0x1d3557,0xf77f00][Math.random()*3|0],0,.6,0,o);bx(1.4,.6,1.6,0x9ad1ea,0,1.2,.2,o)}
+ if(t=='cycle'){bx(.15,.9,1.5,0x6a994e,0,.7,0,o);bx(.8,.1,.1,0x222,0,1.2,-.5,o);bx(.12,.9,.9,0x111,0,.45,.6,o);bx(.12,.9,.9,0x111,0,.45,-.6,o)}
+ if(t=='pit'){const p=bx(2,.05,2.4,0x0a0a0a,0,.03,0,o);p.castShadow=false}
+ if(t=='animal'){const k=[[0xb08968,.9,.7,1.3],[0x8d8d8d,.9,.75,1.3],[0x4e342e,1.4,1.3,1.7]][Math.random()*3|0];bx(k[1],k[2],k[3],k[0],0,k[2]/2+.15,0,o);bx(.5,.5,.5,k[0],0,k[2]+.25,-k[3]/2,o);bx(.1,.25,.1,0x111,-.2,k[2]+.6,-k[3]/2,o);bx(.1,.25,.1,0x111,.2,k[2]+.6,-k[3]/2,o)}
+ if(t=='weapon'){bx(.15,1.4,.15,0xffd700,0,1.3,0,o);bx(.5,.12,.12,0xffd700,0,.8,0,o)}
+ if(t=='balloon'){const b=new THREE.Mesh(new THREE.SphereGeometry(.45,14,12),M([0xff595e,0x8ac926,0x1982c4,0xffca3a,0x6a4c93][Math.random()*5|0]));b.position.y=1.5;b.castShadow=true;o.add(b);bx(.03,.7,.03,0xdddddd,0,.9,0,o)}
+ if(t=='board'){bx(1.3,.12,.8,0xa47148,0,.1,0,o);bx(1,.02,.5,0xffe8a3,0,.17,0,o)}
+ return {t,m:o,done:false}}
+function spawn(){const r=Math.random(),l=Math.random()*3|0;
+ if(r<.28){const n=3+(Math.random()*3|0);for(let i=0;i<n;i++){const o=mk('balloon',X[l]);o.m.position.z-=i*2.4;obs.push(o)}}
+ else obs.push(mk(r<.40?'car':r<.50?'cycle':r<.62?'pit':r<.78?'animal':r<.86?'weapon':'board',X[l]))}
+function add(n){score+=n;if(n==10||n==25)S.items++;hud()}
+function hit(){if(inv>0)return;lives--;inv=1.3;hud();document.body.style.background='#f00';setTimeout(()=>document.body.style.background='#8fd3ff',120);if(lives<=0)end()}
+function end(){run=false;if(score>S.best)S.best=Math.floor(score);S.total+=Math.floor(score);S.maxStage=Math.max(S.maxStage,stage);save();$('menu').style.display='flex';$('menu').querySelector('h1').textContent='खेल ख़त्म';$('go').textContent='↻ दोबारा खेलें';$('best').textContent='आपका स्कोर '+Math.floor(score)+' · सर्वश्रेष्ठ '+S.best+' · '+(BADGE[Math.min(S.maxStage-1,4)]||'🌟');sync()}
+function start(){S.name=$('nm').value.trim()||S.name;save();obs.forEach(o=>sc.remove(o.m));obs=[];sp=14;score=0;lives=3;stage=1;lane=1;py=0;vy=0;armed=0;inv=0;tm=1;P.position.set(0,0,0);run=true;$('menu').style.display='none';gear();hud()}
+const DB='';/* यहाँ Firebase का लिंक डालें, जैसे https://नाम-default-rtdb.firebaseio.com */
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function sync(){const me={n:S.name||'खिलाड़ी',t:S.total,b:S.best,i:S.items,m:Math.floor(S.played/60)};let L=[me],on=false;
+ if(DB&&navigator.onLine){try{await fetch(DB+'/scores/'+encodeURIComponent(me.n)+'.json',{method:'PUT',body:JSON.stringify(me)});L=Object.values(await(await fetch(DB+'/scores.json')).json()||{});on=true}catch(e){}}
+ if(!on)L.push({n:'शेरू',t:2500,i:60,m:20},{n:'गुड्डू',t:1200,i:35,m:10},{n:'पप्पू',t:600,i:15,m:5},{n:'छोटू',t:200,i:5,m:2});
+ L.sort((a,b)=>b.t-a.t);$('lb').innerHTML='<b>'+(on?'🌍 ऑनलाइन रैंक':'📱 ऑफ़लाइन रैंक (इनसे आगे निकलें)')+'</b><br>'+L.slice(0,6).map((p,i)=>(i+1)+'. '+esc(p.n)+' — '+p.t+' अंक · '+p.i+' चीज़ें · '+p.m+' मिनट').join('<br>')}
+$('nm').value=S.name;sync();
+$('go').onclick=start;$('best').textContent=S.best?'सर्वश्रेष्ठ स्कोर: '+S.best:'';
+const mv=d=>{lane=Math.max(0,Math.min(2,lane+d))},jump=()=>{if(py<=.01)vy=9};
+addEventListener('keydown',e=>{if(e.key=='ArrowLeft'||e.key=='a')mv(-1);if(e.key=='ArrowRight'||e.key=='d')mv(1);if(e.key=='ArrowUp'||e.key==' '||e.key=='w')jump()});
+let tx0,ty0;addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;ty0=e.touches[0].clientY});
+addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-tx0,dy=t.clientY-ty0;if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>30)mv(dx>0?1:-1);else if(dy<-30)jump()});
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;
+ if(run){S.played+=dt;tx.offset.y+=sp*dt/10;score+=dt*sp*.4;armed=Math.max(0,armed-dt);inv=Math.max(0,inv-dt);
+  const ns=1+Math.floor(score/300);if(ns>stage){stage=ns;sp=14+stage*2.2;toast((BADGE[Math.min(stage-1,4)]||'🌟')+' स्टेज '+stage+(RW[stage-1]?'\n'+RW[stage-1]:''));if(stage>S.maxStage){S.maxStage=stage;save();gear()}}
+  P.position.x+=(X[lane]-P.position.x)*Math.min(1,dt*12);vy-=24*dt;py=Math.max(0,py+vy*dt);if(py==0&&vy<0)vy=0;P.position.y=py;
+  const w=now/80;lL.rotation.x=Math.sin(w)*.8;lR.rotation.x=-Math.sin(w)*.8;P.visible=inv<=0||Math.floor(now/90)%2==0;sword.visible=armed>0;sword.rotation.z=Math.sin(now/60)*.6;head.rotation.y=0;
+  tm-=dt;if(tm<0){spawn();tm=Math.max(.55,1.3-stage*.1)*(.7+Math.random()*.6)}
+  for(const o of obs){o.m.position.z+=sp*dt;o.m.rotation.y+=(o.t=='weapon'||o.t=='balloon')?dt*2:0;const z=o.m.position.z;
+   if(!o.done&&z>-1&&z<1.2&&Math.abs(o.m.position.x-P.position.x)<.95){const t=o.t;
+    if(t=='pit'){if(py<.6){hit();if(inv>1)o.done=true}}
+    else if(t=='car'||t=='cycle'){if(inv<=0){hit();o.done=true}}
+    else if(t=='animal'){if(armed>0){add(50);toast('⚔ वाह! +50');o.done=true}else if(inv<=0){hit();o.done=true}}
+    else{if(t=='weapon'){armed=6;toast(['🗡 तलवार','🔱 नेज़ा','🔫 बंदूक'][Math.random()*3|0]+' मिली!')}else add(t=='balloon'?10:25);o.done=true}
+    if(o.done&&t!='pit')o.m.visible=false}}
+  obs=obs.filter(o=>{if(o.m.position.z>8){sc.remove(o.m);return false}return true});hud()}
+ side.forEach(b=>{b.position.z+=(run?sp:4)*dt;if(b.position.z>8)b.position.z-=120});
+ R.render(sc,cam)}
+requestAnimationFrame(loop);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(r=>r.addEventListener('updatefound',()=>{const n=r.installing;n&&n.addEventListener('statechange',()=>{if(n.state=='installed'&&navigator.serviceWorker.controller)$('upd').style.display='block'})})).catch(()=>{});
+}
+if(window.THREE)boot();
+</script></body></html>
