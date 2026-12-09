@@ -59,7 +59,7 @@ function add(n){score+=n;if(n==10||n==25)S.items++;hud()}
 function hit(){if(inv>0)return;lives--;inv=1.3;hud();document.body.style.background='#f00';setTimeout(()=>document.body.style.background='#8fd3ff',120);if(lives<=0)end()}
 function end(){run=false;if(score>S.best)S.best=Math.floor(score);S.total+=Math.floor(score);S.maxStage=Math.max(S.maxStage,stage);save();$('menu').style.display='flex';$('menu').querySelector('h1').textContent='खेल ख़त्म';$('go').textContent='↻ दोबारा खेलें';$('best').textContent='आपका स्कोर '+Math.floor(score)+' · सर्वश्रेष्ठ '+S.best+' · '+(BADGE[Math.min(S.maxStage-1,4)]||'🌟');sync()}
 function start(){S.name=$('nm').value.trim()||S.name;save();obs.forEach(o=>sc.remove(o.m));obs=[];sp=14;score=0;lives=3;stage=1;lane=1;py=0;vy=0;armed=0;inv=0;tm=1;P.position.set(0,0,0);run=true;$('menu').style.display='none';gear();hud()}
-const DB='';/* यहाँ Firebase का लिंक डालें, जैसे https://नाम-default-rtdb.firebaseio.com */
+const DB='https://rahgir-72692-default-rtdb.asia-southeast1.firebasedatabase.app';/* यहाँ Firebase का लिंक डालें, जैसे https://नाम-default-rtdb.firebaseio.com */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 async function sync(){const me={n:S.name||'खिलाड़ी',t:S.total,b:S.best,i:S.items,m:Math.floor(S.played/60)};let L=[me],on=false;
  if(DB&&navigator.onLine){try{await fetch(DB+'/scores/'+encodeURIComponent(me.n)+'.json',{method:'PUT',body:JSON.stringify(me)});L=Object.values(await(await fetch(DB+'/scores.json')).json()||{});on=true}catch(e){}}
